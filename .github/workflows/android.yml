@@ -54,8 +54,6 @@ jobs:
           }
           dependencies { implementation 'androidx.appcompat:appcompat:1.6.1' }
           EOF
-                - name: Generate app files and build
-        run: |
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <application android:label="Dawam" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="true">
