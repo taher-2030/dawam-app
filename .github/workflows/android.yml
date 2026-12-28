@@ -18,27 +18,20 @@ jobs:
 
       - name: Accept SDK licenses
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
       - name: Generate Dawam app
         run: |
           mkdir -p app/src/main/java/com/dawam/app
           mkdir -p app/src/main/res/layout
-          mkdir -p app/src/main/res/values
           cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
           rootProject.name = "Dawam"
           include ':app'
           EOF
-          cat > build.gradle <<'EOF'
-          buildscript {
-            repositories { google(); mavenCentral() }
-            dependencies { classpath 'com.android.tools.build:gradle:8.2.2' }
-          }
-          allprojects { repositories { google(); mavenCentral() } }
-          EOF
           cat > app/build.gradle <<'EOF'
-          plugins { id 'com.android.application' }
+          plugins { id 'com.android.application' version '8.2.2' }
           android {
             namespace 'com.dawam.app'
             compileSdk 34
@@ -63,37 +56,40 @@ jobs:
             </application>
           </manifest>
           EOF
-          cat > app/src/main/java/com/dawam/app/MainActivity.kt <<'EOF'
-          package com.dawam.app
-          import android.content.Context
-          import android.os.Bundle
-          import android.widget.*
-          import androidx.appcompat.app.AppCompatActivity
-          import java.text.SimpleDateFormat
-          import java.util.*
-          class MainActivity : AppCompatActivity() {
-            override fun onCreate(savedInstanceState: Bundle?) {
-              super.onCreate(savedInstanceState)
-              setContentView(R.layout.activity_main)
-              val prefs = getSharedPreferences("dawam", Context.MODE_PRIVATE)
-              val tvStatus = findViewById<TextView>(R.id.tvStatus)
-              val tvHistory = findViewById<TextView>(R.id.tvHistory)
-              val btnIn = findViewById<Button>(R.id.btnIn)
-              val btnOut = findViewById<Button>(R.id.btnOut)
-              fun refresh() {
-                tvStatus.text = "الحالة: " + (prefs.getString("status", "لم تسجل بعد") ?: "")
-                tvHistory.text = prefs.getString("history", "لا يوجد سجل بعد") ?: ""
-              }
-              fun save(action: String) {
-                val time = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
-                val old = prefs.getString("history", "") ?: ""
-                val newHistory = if (old.isEmpty() || old == "لا يوجد سجل بعد") "$action - $time" else "$old\n$action - $time"
-                prefs.edit().putString("status", "$action - $time").putString("history", newHistory).apply()
-                refresh()
-              }
-              btnIn.setOnClickListener { save("حضور") }
-              btnOut.setOnClickListener { save("انصراف") }
-              refresh()
+          cat > app/src/main/java/com/dawam/app/MainActivity.java <<'EOF'
+          package com.dawam.app;
+          import android.content.SharedPreferences;
+          import android.os.Bundle;
+          import android.widget.Button;
+          import android.widget.TextView;
+          import androidx.appcompat.app.AppCompatActivity;
+          import java.text.SimpleDateFormat;
+          import java.util.Date;
+          import java.util.Locale;
+          public class MainActivity extends AppCompatActivity {
+            SharedPreferences prefs; TextView tvStatus; TextView tvHistory;
+            @Override protected void onCreate(Bundle s) {
+              super.onCreate(s);
+              setContentView(R.layout.activity_main);
+              prefs = getSharedPreferences("dawam", MODE_PRIVATE);
+              tvStatus = findViewById(R.id.tvStatus);
+              tvHistory = findViewById(R.id.tvHistory);
+              Button btnIn = findViewById(R.id.btnIn);
+              Button btnOut = findViewById(R.id.btnOut);
+              btnIn.setOnClickListener(v -> save("حضور"));
+              btnOut.setOnClickListener(v -> save("انصراف"));
+              refresh();
+            }
+            void refresh() {
+              tvStatus.setText("الحالة: " + prefs.getString("status", "لم تسجل بعد"));
+              tvHistory.setText(prefs.getString("history", "لا يوجد سجل بعد"));
+            }
+            void save(String action) {
+              String time = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(new Date());
+              String old = prefs.getString("history", "");
+              String nh = (old == null || old.isEmpty() || old.equals("لا يوجد سجل بعد")) ? action + " - " + time : old + "\n" + action + " - " + time;
+              prefs.edit().putString("status", action + " - " + time).putString("history", nh).apply();
+              refresh();
             }
           }
           EOF
@@ -107,8 +103,7 @@ jobs:
             <TextView android:id="@+id/tvHistory" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="لا يوجد سجل بعد" android:textSize="16sp"/>
           </LinearLayout>
           EOF
-          mkdir -p gradle/wrapper
-          gradle wrapper --gradle-version 8.5
+          gradle wrapper --gradle-version 8.6
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
 
