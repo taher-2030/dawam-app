@@ -1,0 +1,148 @@
+name: Build Dawam APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+      - name: Create Android project
+        run: |
+          mkdir -p app/src/main/java/com/dawam/app
+          mkdir -p app/src/main/res/values
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+            repositories {
+              google()
+              mavenCentral()
+              gradlePluginPortal()
+            }
+          }
+          dependencyResolutionManagement {
+            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+            repositories {
+              google()
+              mavenCentral()
+            }
+          }
+          rootProject.name = "DawamApp"
+          include ':app'
+          EOF
+          cat > build.gradle <<'EOF'
+          plugins {
+            id 'com.android.application' version '8.1.4' apply false
+            id 'org.jetbrains.kotlin.android' version '1.9.0' apply false
+          }
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins {
+            id 'com.android.application'
+            id 'org.jetbrains.kotlin.android'
+          }
+          android {
+            namespace 'com.dawam.app'
+            compileSdk 34
+            defaultConfig {
+              applicationId "com.dawam.app"
+              minSdk 24
+              targetSdk 34
+              versionCode 1
+              versionName "1.0"
+            }
+            buildTypes {
+              release {
+                minifyEnabled false
+              }
+            }
+            compileOptions {
+              sourceCompatibility JavaVersion.VERSION_17
+              targetCompatibility JavaVersion.VERSION_17
+            }
+            kotlinOptions {
+              jvmTarget = '17'
+            }
+          }
+          dependencies {
+            implementation 'androidx.core:core-ktx:1.12.0'
+            implementation 'androidx.appcompat:appcompat:1.6.1'
+            implementation 'com.google.android.material:material:1.11.0'
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:label="دوام" android:theme="@style/Theme.AppCompat.Light">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/dawam/app/MainActivity.kt <<'EOF'
+          package com.dawam.app
+          import android.os.Bundle
+          import android.widget.*
+          import androidx.appcompat.app.AppCompatActivity
+          import java.text.SimpleDateFormat
+          import java.util.*
+          class MainActivity : AppCompatActivity() {
+            override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState)
+              val layout = LinearLayout(this)
+              layout.orientation = LinearLayout.VERTICAL
+              layout.setPadding(40, 80, 40, 40)
+              val title = TextView(this)
+              title.text = "تطبيق دوام"
+              title.textSize = 28f
+              val status = TextView(this)
+              status.text = "مرحبا بك - سجل حضورك"
+              status.textSize = 18f
+              val btnIn = Button(this)
+              btnIn.text = "تسجيل حضور"
+              val btnOut = Button(this)
+              btnOut.text = "تسجيل انصراف"
+              val prefs = getSharedPreferences("dawam", MODE_PRIVATE)
+              fun now(): String {
+                return SimpleDateFormat("HH:mm - dd/MM/yyyy", Locale.getDefault()).format(Date())
+              }
+              btnIn.setOnClickListener {
+                prefs.edit().putString("in", now()).apply()
+                status.text = "تم تسجيل الحضور: " + now()
+                Toast.makeText(this, "تم الحضور", Toast.LENGTH_SHORT).show()
+              }
+              btnOut.setOnClickListener {
+                prefs.edit().putString("out", now()).apply()
+                status.text = "تم تسجيل الانصراف: " + now()
+                Toast.makeText(this, "تم الانصراف", Toast.LENGTH_SHORT).show()
+              }
+              layout.addView(title)
+              layout.addView(status)
+              layout.addView(btnIn)
+              layout.addView(btnOut)
+              setContentView(layout)
+            }
+          }
+          EOF
+          cat > app/src/main/res/values/strings.xml <<'EOF'
+          <resources><string name="app_name">دوام</string></resources>
+          EOF
+      - name: Build APK
+        run: gradle assembleDebug --stacktrace
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dawam-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
