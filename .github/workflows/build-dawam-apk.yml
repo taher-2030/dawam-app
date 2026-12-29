@@ -10,7 +10,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build Debug APK
         run: |
-          cd app
           gradle assembleDebug --stacktrace
       - name: Upload APK
         uses: actions/upload-artifact@v4
